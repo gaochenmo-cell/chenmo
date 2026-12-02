@@ -5,9 +5,10 @@
  *   - 霍尔 ADC 采样与当前档的绝对电压阈值比较 -> KEY_OUT (PB2 -> Q1 -> J3.KEY1 低 = 按下)
  *   - S1 短按：档位 1..4 循环，LED6 显示 红/绿/蓝/白，档位写入 Flash。
  *     调节期间按键输出保持松开，PA3 拉低切断 +5V_RGB；停手 1.5 s 后恢复。
- *   - S1 按住 5 s：校准。LED6 品红常亮，磁轴按 3 次，第三次松开确认。
- *     完成后黄灯闪三下，再回到当前档颜色，同时恢复按键和灯带电源。
- *   - 上电按住 S1 3 s：恢复出厂设置
+ *   - 每次上电，进入正常扫描之前先做一次校准（Flash 里已有记录也不跳过）。
+ *     过程与按住 S1 5 s 相同：LED6 品红常亮，磁轴按 3 次，黄灯闪三下后才进入正常模式。
+ *   - S1 按住 5 s：之后再次校准。完成后黄灯闪三下，再回到当前档颜色，同时恢复按键和灯带电源。
+ *   - 上电按住 S1 3 s：恢复出厂设置，然后仍然做上电校准
  *   - DEBUG2 串口 115200：status / gears / gear n / cal / raw / led / reset / light(预留)
  *   - LED1~LED3 游戏灯链：不产生灯效。PA3 只开关 +5V_RGB
  */
@@ -124,6 +125,7 @@ static void cal_start(uint32_t now_ms)
     key_engine_cal_begin();
     led_stop_blink();
     led_set_rgb(k_magenta);
+    refresh_outputs(); /* 立刻松开按键并关掉 +5V_RGB，不等下一圈循环 */
     console_puts("cal: press the magnetic key 3 times\n");
 }
 
@@ -209,6 +211,8 @@ int main(void)
     apply_settings();
     boot_factory_reset_check();
     apply_settings();
+    /* 每次上电都校准。不看 s_settings.calibrated，旧的 min/max 只保留到这次采完被覆盖。 */
+    cal_start(millis());
 
     for (;;) {
         uint32_t now = millis();
