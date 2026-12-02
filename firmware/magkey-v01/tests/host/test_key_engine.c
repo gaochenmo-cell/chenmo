@@ -128,6 +128,18 @@ int main(void)
     button_poll(20100);
     assert(button_poll(20100 + BTN_DEBOUNCE_MS) == BTN_EVT_SHORT);
 
+    /* 调节/校准期间忽略霍尔：输出保持松开（PB2 低 = J3 高） */
+    key_engine_set_gear(1);
+    assert(key_engine_update(k_adc[0], now++));
+    assert(g_key_out == 1);
+    key_engine_set_live(false);
+    assert(!key_engine_update(4000, now++));
+    assert(g_key_out == 0);
+    assert(!key_engine_pressed());
+    key_engine_set_live(true);
+    assert(key_engine_update(k_adc[0], now++));
+    assert(g_key_out == 1);
+
     puts("key_engine host test OK");
     return 0;
 }

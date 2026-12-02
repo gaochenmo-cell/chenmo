@@ -126,6 +126,11 @@ void led_stop_blink(void)
     apply_rgb(s_base_color);
 }
 
+bool led_is_blinking(void)
+{
+    return s_blinking != 0U;
+}
+
 void led_task(uint32_t now_ms)
 {
     if (!s_blinking) return;

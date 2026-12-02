@@ -3,12 +3,13 @@
  *
  * 功能概要：
  *   - 霍尔 ADC 采样与当前档的绝对电压阈值比较 -> KEY_OUT (PB2 -> Q1 -> J3.KEY1 低 = 按下)
- *   - S1 短按：档位 1..4 循环，LED6 显示 红/绿/蓝/白，档位写入 Flash
+ *   - S1 短按：档位 1..4 循环，LED6 显示 红/绿/蓝/白，档位写入 Flash。
+ *     调节期间按键输出保持松开，PA3 拉低切断 +5V_RGB；停手 1.5 s 后恢复。
  *   - S1 按住 5 s：校准。LED6 品红常亮，磁轴按 3 次，第三次松开确认。
- *     完成后黄灯闪三下，再回到当前档颜色。
+ *     完成后黄灯闪三下，再回到当前档颜色，同时恢复按键和灯带电源。
  *   - 上电按住 S1 3 s：恢复出厂设置
  *   - DEBUG2 串口 115200：status / gears / gear n / cal / raw / led / reset / light(预留)
- *   - LED1~LED5 游戏灯链：不实现，仅保留 light_chain.h 接口
+ *   - LED1~LED3 游戏灯链：不产生灯效。PA3 只开关 +5V_RGB
  */
 #include "py32f0xx.h"
 #include "config.h"
@@ -31,6 +32,8 @@ static settings_t  s_settings;
 static app_state_t s_state = APP_RUN;
 static bool        s_save_pending;
 static uint32_t    s_save_due_ms;
+static bool        s_cal_hold;      /* 校准全程，含黄灯闪完之前 */
+static bool        s_outputs_cut;
 
 static const rgb_t k_white   = { 255, 255, 255 };
 static const rgb_t k_green   = { 0, 255, 0 };
@@ -48,6 +51,45 @@ static void apply_settings(void)
     }
     key_engine_set_gear(s_settings.gear);
     led_show_gear(s_settings.gear);
+}
+
+static void rgb_power_init(void)
+{
+    LL_IOP_GRP1_EnableClock(LL_IOP_GRP1_PERIPH_GPIOA);
+    /* 先拉高再切成输出，避免上电瞬间把灯带关掉。R10 另有下拉。 */
+    LL_GPIO_SetOutputPin(RGB_EN_GPIO_PORT, RGB_EN_GPIO_PIN);
+    LL_GPIO_SetPinMode(RGB_EN_GPIO_PORT, RGB_EN_GPIO_PIN, LL_GPIO_MODE_OUTPUT);
+    LL_GPIO_SetPinOutputType(RGB_EN_GPIO_PORT, RGB_EN_GPIO_PIN, LL_GPIO_OUTPUT_PUSHPULL);
+    LL_GPIO_SetPinSpeed(RGB_EN_GPIO_PORT, RGB_EN_GPIO_PIN, LL_GPIO_SPEED_FREQ_LOW);
+    LL_GPIO_SetPinPull(RGB_EN_GPIO_PORT, RGB_EN_GPIO_PIN, LL_GPIO_PULL_NO);
+}
+
+static void rgb_power_set(bool on)
+{
+    if (on) LL_GPIO_SetOutputPin(RGB_EN_GPIO_PORT, RGB_EN_GPIO_PIN);
+    else    LL_GPIO_ResetOutputPin(RGB_EN_GPIO_PORT, RGB_EN_GPIO_PIN);
+}
+
+/* 调节或校准期间：按键保持松开，灯带断电。 */
+static void cut_outputs(void)
+{
+    s_outputs_cut = true;
+    key_engine_set_live(false);
+    rgb_power_set(false);
+}
+
+static void restore_outputs(void)
+{
+    s_outputs_cut = false;
+    key_engine_set_live(true);
+    rgb_power_set(true);
+}
+
+static void refresh_outputs(void)
+{
+    bool hold = s_cal_hold || s_save_pending || (s_state == APP_CAL);
+    if (hold && !s_outputs_cut) cut_outputs();
+    if (!hold && s_outputs_cut) restore_outputs();
 }
 
 static void schedule_save(uint32_t now_ms)
@@ -78,6 +120,7 @@ static void cal_start(uint32_t now_ms)
 {
     (void)now_ms;
     s_state = APP_CAL;
+    s_cal_hold = true;
     key_engine_cal_begin();
     led_stop_blink();
     led_set_rgb(k_magenta);
@@ -156,6 +199,7 @@ int main(void)
 
     systick_init();
     key_engine_init();      /* 先把 KEY_OUT 置为松开 */
+    rgb_power_init();       /* 上电默认 +5V_RGB 开 */
     led_init();
     button_init();
     hall_adc_init();
@@ -189,6 +233,11 @@ int main(void)
         }
 
         led_task(now);
+        /* 黄灯闪完才算校准结束。短按后的 1.5 s 静默（GEAR_SAVE_DELAY_MS）才算档位落定。 */
+        if (s_cal_hold && s_state == APP_RUN && !led_is_blinking()) {
+            s_cal_hold = false;
+        }
+        refresh_outputs();
         console_task(now);
     }
 }

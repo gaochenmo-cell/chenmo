@@ -1,7 +1,7 @@
 /*
  * board.h - ADX-Magkey-V01 硬件引脚定义
  *
- * 来源：ADX-Magkey-V01.sch (2026/11/8, REV 01) + PCB 丝印。
+ * 来源：ADX-Magkey-V02.sch (2026/11/29) + V01 丝印。引脚以 V02 原理图为准。
  * MCU：Puya PY32F002BF15U6TR（Cortex-M0+，24 MHz HSI，24 KB Flash，3 KB SRAM，QFN20）。
  *
  *  QFN20 引脚   MCU 端口        网络        说明
@@ -15,14 +15,16 @@
  *  10          PB2            KEY_OUT     R7 510R -> Q1 2N7002K 栅极。出厂默认：高 = 按下
  *                                         （Q1 导通，J3.KEY1 被拉低）；松开时 PB2 低，J3.KEY1 被 R5 拉高
  *  11          PB1/ADC_IN0    KEY_ADC     U3 智风V1 磁轴霍尔输出（0.4V 静止 ~ 3.0V 触底），R9 1K + C17/C18 1nF
- *  18          PA5            LED6_R      R1 1K   -> LED6 R 阴极（LED6 共阳接 3.3V，低电平点亮）
- *  19          PA6            LED6_G      R2 510R -> LED6 G 阴极
- *  20          PA7            LED6_B      R3 330R -> LED6 B 阴极
- *  13/14/16/17 PA0/PA1/PA3/PA4 -          未使用
+ *  16          PA3            RGB_LED_EN  R11 1K -> Q2 2N7002K 栅极（R10 100K 下拉）。高 = Q2 导通，
+ *                                         Q3 AS2307 打开，+5V_L 接到 +5V_RGB；低 = 灯带断电
+ *  18          PA5            LED6_R      R1 510R -> LED6 R 阴极（LED6 共阳接 3.3V，低电平点亮）
+ *  19          PA6            LED6_G      R2 330R -> LED6 G 阴极
+ *  20          PA7            LED6_B      R3 220R -> LED6 B 阴极
+ *  13/14/17    PA0/PA1/PA4    -           未使用
  *  2/9/12      PC1/PB3/PB0    -           未使用
  *
- *  LED1~LED5 (WS2813B) 为游戏灯效链路：J1.DIN -> LED1 -> ... -> LED5 -> J2.DOUT，
- *  由 +5V_L 供电，与 MCU 没有任何电气连接，固件无法也不应驱动它们（见 light_chain.h）。
+ *  LED1~LED3 (WS2813B)：J1.DIN -> LED1 -> LED2 -> LED3 -> J2.DOUT。
+ *  数据不进 MCU。电源是 +5V_RGB，由 PA3 / RGB_LED_EN 开关（见 light_chain.h）。
  */
 #ifndef BOARD_H
 #define BOARD_H
@@ -42,6 +44,10 @@
 /* 灵敏度调节 / 校准按钮：PB7，低有效 */
 #define SW1_GPIO_PORT           GPIOB
 #define SW1_GPIO_PIN            LL_GPIO_PIN_7
+
+/* 灯带电源：PA3 -> Q2 -> Q3。高电平给 +5V_RGB 供电，低电平切断。 */
+#define RGB_EN_GPIO_PORT        GPIOA
+#define RGB_EN_GPIO_PIN         LL_GPIO_PIN_3
 
 /* 档位指示灯 LED6（共阳，低电平点亮） */
 #define LED_GPIO_PORT           GPIOA

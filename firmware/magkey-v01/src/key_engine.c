@@ -12,6 +12,7 @@ static const uint16_t k_gear_mv[GEAR_COUNT] = GEAR_VOLTAGE_MV;
 static uint8_t   s_gear = GEAR_DEFAULT;
 static uint16_t  s_depth;
 static bool      s_pressed;
+static bool      s_live = true;
 static bool      s_calibrated;
 static key_cal_t s_cal;
 static uint16_t  s_thr[GEAR_COUNT];
@@ -224,9 +225,24 @@ static uint16_t adc_to_depth(uint16_t adc)
     return (uint16_t)depth;
 }
 
+void key_engine_set_live(bool live)
+{
+    s_live = live;
+    if (!live) {
+        key_engine_force_release();
+    }
+}
+
 bool key_engine_update(uint16_t adc, uint32_t now_ms)
 {
     (void)now_ms;
+    if (!s_live) {
+        if (s_pressed) {
+            key_engine_force_release();
+        }
+        s_depth = adc_to_depth(adc);
+        return false;
+    }
     uint16_t thr = key_engine_gear_threshold_adc(s_gear);
     bool pressed = (thr != 0U) && (adc >= thr);
     if (pressed != s_pressed) {

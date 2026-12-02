@@ -1,12 +1,10 @@
 /*
- * light_chain.h - 游戏灯效链路（LED1~LED5 WS2813B）的预留接口 —— 仅占位，不含任何逻辑
+ * light_chain.h - 游戏灯效链路（LED1~LED3 WS2813B）的预留接口 —— 仅占位，不含任何逻辑
  *
- * 硬件事实（ADX-Magkey-V01.sch）：
- *   J1.DIN -> LED1.DI -> LED1.DO -> LED2.DI/BI -> ... -> LED5.DO -> J2.DOUT
- *   J1.BIN -> LED1.BI（WS2813 备份信号线），LED5.DO 同时接 J2.BOUT
- *   灯链由 J1 的 +5V_L 供电（与 J3 的 +5V_IN 不相连，仅共地），每板 5 颗。
- *   灯链与 MCU（PY32F002B）之间 **没有任何连线**：数据由游戏/主板从 J1 送入，透传到 J2，
- *   供下一块按键板级联。因此固件既不能也不应驱动这些灯。
+ * 硬件事实（ADX-Magkey-V02.sch）：
+ *   J1.DIN -> LED1 -> LED2 -> LED3 -> J2.DOUT（J1.BIN -> LED1.BI，LED3.DO 同时到 J2.BOUT）
+ *   灯珠电源是 +5V_RGB。Q3 在 RGB_LED_EN 为高时把 +5V_L 接到 +5V_RGB，为低时切断。
+ *   数据线仍不进 MCU。固件只开关电源，不产生灯效。
  *
  * 这里保留的函数 / 串口命令只是为了将来硬件改版（例如 MCU 引脚接入 DIN）时有统一的挂接点。
  */
@@ -17,7 +15,7 @@
 #include <stdbool.h>
 
 /* 本板灯链拓扑常量，供文档 / 上位机查询 */
-#define LIGHT_CHAIN_LED_COUNT       5U      /* LED1..LED5 */
+#define LIGHT_CHAIN_LED_COUNT       3U      /* LED1..LED3 */
 #define LIGHT_CHAIN_LED_TYPE        "WS2813B"
 #define LIGHT_CHAIN_MCU_CONNECTED   0       /* 0 = MCU 未接入灯链（当前硬件） */
 

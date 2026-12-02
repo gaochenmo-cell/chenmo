@@ -5,6 +5,7 @@
 #define LED_INDICATOR_H
 
 #include <stdint.h>
+#include <stdbool.h>
 
 typedef struct {
     uint8_t r, g, b;
@@ -26,5 +27,6 @@ void led_stop_blink(void);
 
 /* 主循环定期调用，驱动闪烁时序 */
 void led_task(uint32_t now_ms);
+bool led_is_blinking(void);
 
 #endif /* LED_INDICATOR_H */

@@ -128,7 +128,7 @@ static void cmd_status(void)
     console_put_uint(cal->bottom_adc);
     console_puts(key_engine_is_calibrated() ? " calibrated\nlight_chain: " : " factory\nlight_chain: ");
     console_put_uint(LIGHT_CHAIN_LED_COUNT);
-    console_puts("x" LIGHT_CHAIN_LED_TYPE " J1.DIN->LED1..LED5->J2.DOUT, mcu_connected=");
+    console_puts("x" LIGHT_CHAIN_LED_TYPE " J1.DIN->LED1..LED3->J2.DOUT, mcu_connected=");
     console_put_uint(LIGHT_CHAIN_MCU_CONNECTED);
     console_puts(" (game controlled, not implemented)\n");
 }
