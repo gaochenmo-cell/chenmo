@@ -24,6 +24,7 @@ python3 firmware/tests/emu_keyscan_paduex4.py firmware/PADUEX4_V3.2.bin  # 键�
 python3 firmware/tests/emu_keyscan_paduex4.py firmware/PADUEX5_V3.2.bin  # 对照：五键镜像 K5 正常上报
 python3 firmware/tests/emu_get_mode.py       firmware/PADUEX5_V3.2.bin   # GET_MODE 回包 47 mode A2 13 03 02
 python3 firmware/tests/emu_get_mode.py       firmware/PADUEX4_V3.2.bin   # GET_MODE 回包 47 mode A2 14 03 02
+python3 firmware/tests/emu_raw_frame.py      firmware/PADUEX5_V3.2.bin   # RAW 调试帧：36 路全写入回包缓冲，GET_REPORT 回前 64 字节（第 0～27 路）
 ```
 
 构建脚本会断言：所有差异都在预期地址内、`0x14C == 0x080084A5`（USB 中断向量）、体积 37072。

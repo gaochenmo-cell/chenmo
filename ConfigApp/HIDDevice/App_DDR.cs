@@ -2449,19 +2449,33 @@ namespace ConfigAppNS
                 //InputReportBuf[ReportIndex + 6] = (AppUser.KeyCode >> 0) & 0xff;
                 //InputReportBuf[ReportIndex + 7] = 0xAA;
                 //---------------------------------------------------------------------------------------
-                for (int i = 0; i < 16; i++)
+                // FW fills RAW[0..35] big-endian from byte 8 of the 80-byte frame, GET_REPORT returns
+                // the first 64 bytes, i.e. channels 0..27. K5 (sensors 16..19, read over software
+                // I2C instead of the on-chip ADC) sits at bytes 40..47, so all 20 used channels are
+                // in the report; the old 16-channel loop left K5 at 0 on the debug page.
+                for (int i = 0; i < RAW_CHANNELS_IN_REPORT; i++)
                 {
                     RawBuffer[i] = (UInt16)((InputReportBuf[ReportIndex + 8 + i * 2 + 0] << 8) | (InputReportBuf[ReportIndex + 8 + i * 2 + 1]));
                 }
                 //---------------------------------------------------------------------------------------
                 int SenIndex = (SensorIndex / 4) * 4;
-                progressBar1.Value = RawBuffer[SenIndex + 0];
-                progressBar2.Value = RawBuffer[SenIndex + 1];
-                progressBar3.Value = RawBuffer[SenIndex + 2];
-                progressBar4.Value = RawBuffer[SenIndex + 3];
+                progressBar1.Value = ClampRaw(RawBuffer[SenIndex + 0], progressBar1);
+                progressBar2.Value = ClampRaw(RawBuffer[SenIndex + 1], progressBar2);
+                progressBar3.Value = ClampRaw(RawBuffer[SenIndex + 2], progressBar3);
+                progressBar4.Value = ClampRaw(RawBuffer[SenIndex + 3], progressBar4);
                 //---------------------------------------------------------------------------------------
                 UpdatePadTriggerFromReport(InputReportBuf, ReportIndex);
             }
+        }
+
+        /// <summary>RAW channels carried by one 64-byte "AMRAW" report: (64 - 8 header bytes) / 2.</summary>
+        private const int RAW_CHANNELS_IN_REPORT = (64 - 8) / 2;
+
+        private static int ClampRaw(int raw, ProgressBar bar)
+        {
+            if (raw < bar.Minimum) return bar.Minimum;
+            if (raw > bar.Maximum) return bar.Maximum;
+            return raw;
         }
 
 
