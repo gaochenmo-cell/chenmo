@@ -3,11 +3,11 @@
  *
  * 功能概要：
  *   - 霍尔 ADC 采样与当前档的绝对电压阈值比较 -> KEY_OUT (PB2 -> Q1 -> J3.KEY1 低 = 按下)
- *   - S1 短按：档位 1..4 循环，LED6 显示 红/绿/蓝/白，档位写入 Flash。
+ *   - S1 短按：档位 1..4 循环，档位写入 Flash。正常模式下 LED6 保持熄灭。
  *     调节期间按键输出保持松开，PA3 拉低切断 +5V_RGB；停手 1.5 s 后恢复。
  *   - 每次上电，进入正常扫描之前先做一次校准（Flash 里已有记录也不跳过）。
- *     过程与按住 S1 5 s 相同：LED6 品红常亮，磁轴按 3 次，黄灯闪三下后才进入正常模式。
- *   - S1 按住 5 s：之后再次校准。完成后黄灯闪三下，再回到当前档颜色，同时恢复按键和灯带电源。
+ *     LED6 品红常亮，磁轴按 3 次，黄灯闪三下，然后 LED6 熄灭，才进入正常模式。
+ *   - S1 按住 5 s：再次校准。品红、黄灯三闪，然后 LED6 熄灭，同时恢复按键和灯带电源。
  *   - 上电按住 S1 3 s：恢复出厂设置，然后仍然做上电校准
  *   - DEBUG2 串口 115200：status / gears / gear n / cal / raw / led / reset / light(预留)
  *   - LED1~LED3 游戏灯链：不产生灯效。PA3 只开关 +5V_RGB
@@ -38,7 +38,6 @@ static bool        s_outputs_cut;
 
 static const rgb_t k_white   = { 255, 255, 255 };
 static const rgb_t k_green   = { 0, 255, 0 };
-static const rgb_t k_red     = { 255, 0, 0 };
 static const rgb_t k_magenta = { 255, 0, 255 }; /* 校准中，不是四档颜色 */
 static const rgb_t k_yellow  = { 255, 255, 0 }; /* 校准完成，闪三下 */
 
@@ -51,7 +50,6 @@ static void apply_settings(void)
         key_engine_set_cal(0);
     }
     key_engine_set_gear(s_settings.gear);
-    led_show_gear(s_settings.gear);
 }
 
 static void rgb_power_init(void)
@@ -104,7 +102,6 @@ static void save_now(void)
     s_save_pending = false;
     if (!storage_save(&s_settings)) {
         console_puts("flash save failed\n");
-        led_blink(k_red, 200, 3);
     }
 }
 
@@ -113,7 +110,6 @@ void app_request_gear(uint8_t gear)
     if (gear < 1U || gear > GEAR_COUNT) return;
     s_settings.gear = gear;
     key_engine_set_gear(gear);
-    led_show_gear(gear);
     schedule_save(millis());
 }
 
@@ -168,8 +164,8 @@ static void cal_finish(uint32_t now_ms)
     } else {
         console_puts("cal ignored (no span)\n");
     }
-    /* 先记下当前档颜色，再黄灯闪三下；闪完 led_task 会回到这个颜色 */
-    led_show_gear(s_settings.gear);
+    /* 黄灯闪完恢复到熄灭，不回到档位颜色，也不留品红或黄 */
+    led_off();
     led_blink(k_yellow, CAL_DONE_BLINK_MS, 3);
 }
 
@@ -240,6 +236,7 @@ int main(void)
         /* 黄灯闪完才算校准结束。短按后的 1.5 s 静默（GEAR_SAVE_DELAY_MS）才算档位落定。 */
         if (s_cal_hold && s_state == APP_RUN && !led_is_blinking()) {
             s_cal_hold = false;
+            led_off();
         }
         refresh_outputs();
         console_task(now);

@@ -190,8 +190,8 @@ static void handle_line(const char *line)
     } else if (starts_with(line, "led")) {
         const char *p = parse_uint(line + 3, &a, &ok);
         if (!ok) {
-            led_show_gear(key_engine_get_gear());
-            console_puts("led: gear color\n");
+            led_off();
+            console_puts("led: off\n");
         } else {
             p = parse_uint(p, &b, &ok);
             if (ok) parse_uint(p, &c, &ok);

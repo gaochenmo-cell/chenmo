@@ -9,7 +9,7 @@
  *   gear <1..4>     设置档位并保存
  *   cal             启动校准流程（等同长按 S1）
  *   raw [0|1]       打开/关闭 20 Hz 原始数据流（adc,depth,pressed）
- *   led <r> <g> <b> 临时点亮 LED6 测试颜色（0..255），led 无参数恢复档位色
+ *   led <r> <g> <b> 临时点亮 LED6 测试颜色（0..255），led 无参数熄灭
  *   reset           恢复出厂设置
  *   light ...       预留，返回 "light: reserved"（见 light_chain.h）
  */
