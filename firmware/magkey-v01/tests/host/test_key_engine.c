@@ -1,6 +1,6 @@
 /*
  * 宿主机回归：三档等分。未校准用 0.15 V～2.80 V。
- * 红 = 静止端，绿 = 中点，蓝 = 按下端。没有 0.20 V 内缩。
+ * 未校准是 0.15 V / 中点 / 2.80 V。校准后用 min～max 五等分的中间三步。
  * 停在静止端时三档都松开。非扫描时霍尔采样不能把输出按下。
  */
 #include <assert.h>
@@ -101,22 +101,31 @@ int main(void)
     key_cal_t span = { key_engine_cal_rest(), key_engine_cal_pressed() };
     key_engine_set_cal(&span);
     assert(key_engine_is_calibrated());
-    assert(key_engine_gear_threshold_adc(1) == 200U);
+    /* min 200、max 3000：红 = 1/4，绿 = 2/4，蓝 = 3/4。两端 200 和 3000 不是档。 */
+    assert(key_engine_gear_threshold_adc(1) == 900U);
     assert(key_engine_gear_threshold_adc(2) == 1600U);
-    assert(key_engine_gear_threshold_adc(3) == 3000U);
+    assert(key_engine_gear_threshold_adc(3) == 2300U);
     for (uint8_t g = 1; g <= GEAR_COUNT; g++) {
         key_engine_set_gear(g);
         assert(!key_engine_update(200, now++));
         assert(g_key_out == 0);
     }
     key_engine_set_gear(1);
-    assert(key_engine_update(201, now++));
+    assert(!key_engine_update(899, now++));
+    assert(g_key_out == 0);
+    assert(key_engine_update(900, now++));
     assert(g_key_out == 1);
     key_engine_set_gear(3);
-    assert(!key_engine_update(2999, now++));
+    assert(!key_engine_update(2299, now++));
     assert(g_key_out == 0);
+    assert(key_engine_update(2300, now++));
+    assert(g_key_out == 1);
     assert(key_engine_update(3000, now++));
     assert(g_key_out == 1);
+    key_engine_set_gear(4);
+    assert(key_engine_get_gear() == 3);
+    key_engine_set_gear(0);
+    assert(key_engine_get_gear() == 1);
 
     /* 按下电压降低：静止在高端。蓝档必须在按下的低端，停在静止不能按下。 */
     key_engine_cal_begin();
@@ -131,33 +140,37 @@ int main(void)
     assert(key_engine_cal_pressed() == 400);
     key_cal_t inverted = { 2800, 400 };
     key_engine_set_cal(&inverted);
-    assert(key_engine_gear_threshold_adc(1) == 2800U);
+    /* 静止在 2800、按下在 400。红靠静止（2200），蓝靠按下端（1000）。2800 和 400 不是档。 */
+    assert(key_engine_gear_threshold_adc(1) == 2200U);
     assert(key_engine_gear_threshold_adc(2) == 1600U);
-    assert(key_engine_gear_threshold_adc(3) == 400U);
+    assert(key_engine_gear_threshold_adc(3) == 1000U);
     for (uint8_t g = 1; g <= GEAR_COUNT; g++) {
         key_engine_set_gear(g);
         assert(!key_engine_update(2800, now++));
         assert(g_key_out == 0);
     }
     key_engine_set_gear(1);
-    assert(key_engine_update(2799, now++));
+    assert(!key_engine_update(2201, now++));
+    assert(g_key_out == 0);
+    assert(key_engine_update(2200, now++));
     assert(g_key_out == 1);
     key_engine_set_gear(3);
-    assert(!key_engine_update(401, now++));
+    assert(!key_engine_update(1001, now++));
     assert(g_key_out == 0);
-    assert(key_engine_update(400, now++));
+    assert(key_engine_update(1000, now++));
     assert(g_key_out == 1);
 
-    /* 短跨度也不内缩：红档就是静止端，蓝档就是按下端 */
+    /* 短跨度同样丢掉两端：1000 和 1200 不是档 */
     key_cal_t short_span = { 1000, 1200 };
     key_engine_set_cal(&short_span);
-    assert(key_engine_gear_threshold_adc(1) == 1000U);
+    assert(key_engine_gear_threshold_adc(1) == 1050U);
     assert(key_engine_gear_threshold_adc(2) == 1100U);
-    assert(key_engine_gear_threshold_adc(3) == 1200U);
+    assert(key_engine_gear_threshold_adc(3) == 1150U);
     key_engine_set_gear(1);
     assert(!key_engine_update(1000, now++));
     assert(g_key_out == 0);
-    assert(key_engine_update(1001, now++));
+    assert(!key_engine_update(1049, now++));
+    assert(key_engine_update(1050, now++));
     assert(g_key_out == 1);
 
     /* 清除校准后回到 0.15 V～2.80 V 等分，静止端仍然松开 */

@@ -63,14 +63,26 @@ static uint16_t adc_dist(uint16_t a, uint16_t b)
     return (a > b) ? (uint16_t)(a - b) : (uint16_t)(b - a);
 }
 
-/* 第 gear 档（1..3）在静止端到按下端的 (gear-1)/2 处。红 = 静止端，蓝 = 按下端。 */
-static uint16_t gear_point(uint16_t rest, uint16_t pressed, uint8_t gear)
+/* 未校准：0.15 V 到 2.80 V 的两端和中点。不套校准后的内三档。 */
+static uint16_t factory_point(uint8_t gear)
 {
     uint8_t i = (uint8_t)(gear - 1U);
-    if (pressed >= rest) {
-        return (uint16_t)(rest + ((uint32_t)(pressed - rest) * i) / (GEAR_COUNT - 1U));
+    uint16_t lo = CAL_DEFAULT_REST_ADC;
+    uint16_t hi = CAL_DEFAULT_BOTTOM_ADC;
+    if (hi >= lo) {
+        return (uint16_t)(lo + ((uint32_t)(hi - lo) * i) / (GEAR_COUNT - 1U));
     }
-    return (uint16_t)(rest - ((uint32_t)(rest - pressed) * i) / (GEAR_COUNT - 1U));
+    return (uint16_t)(lo - ((uint32_t)(lo - hi) * i) / (GEAR_COUNT - 1U));
+}
+
+/* 校准后：静止到按下分成 5 步（i = 0..4）。红/绿/蓝取 i = 1、2、3。
+ * 0 和 4 不是档。按下电压升高时，这就是最低到最高的次低、中点、次高。 */
+static uint16_t inner_point(uint16_t rest, uint16_t pressed, uint8_t gear)
+{
+    if (pressed >= rest) {
+        return (uint16_t)(rest + ((uint32_t)(pressed - rest) * gear) / 4U);
+    }
+    return (uint16_t)(rest - ((uint32_t)(rest - pressed) * gear) / 4U);
 }
 
 static void scale_thresholds(uint16_t rest, uint16_t pressed)
@@ -78,7 +90,7 @@ static void scale_thresholds(uint16_t rest, uint16_t pressed)
     s_press_high = (pressed >= rest);
     s_rest_level = rest;
     for (uint8_t i = 0; i < GEAR_COUNT; i++) {
-        s_thr[i] = gear_point(rest, pressed, (uint8_t)(i + 1U));
+        s_thr[i] = inner_point(rest, pressed, (uint8_t)(i + 1U));
     }
 }
 
@@ -223,7 +235,7 @@ uint16_t key_engine_gear_threshold_adc(uint8_t gear)
 {
     if (gear < 1U || gear > GEAR_COUNT) return 0;
     if (!s_calibrated) {
-        return gear_point(CAL_DEFAULT_REST_ADC, CAL_DEFAULT_BOTTOM_ADC, gear);
+        return factory_point(gear);
     }
     return s_thr[gear - 1U];
 }
