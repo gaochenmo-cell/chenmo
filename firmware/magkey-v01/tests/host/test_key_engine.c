@@ -131,6 +131,7 @@ int main(void)
     assert(button_poll(1000 + BTN_DEBOUNCE_MS) == BTN_EVT_NONE);
     uint32_t held = 1000U + BTN_DEBOUNCE_MS;
     assert(BTN_LONG_PRESS_MS == 5000U);
+    assert(GEAR_SAVE_DELAY_MS == 5000U);
     assert(button_poll(held + 4999U) == BTN_EVT_NONE);
     assert(button_poll(held + 5000U) == BTN_EVT_LONG);
     g_sw1_down = 0;

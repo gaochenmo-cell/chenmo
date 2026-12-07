@@ -72,8 +72,9 @@
 #define BTN_DEBOUNCE_MS         20U
 #define BTN_LONG_PRESS_MS       5000U   /* 按住 S1 5 s 进入校准 */
 #define BTN_BOOT_RESET_MS       3000U   /* 上电时按住 3 s 恢复出厂设置 */
-/* 档位切换后延迟写入 Flash 的时间（合并连续多次短按，减少擦写） */
-#define GEAR_SAVE_DELAY_MS      1500U
+/* 短按切档后，LED6 显示新档颜色、按键保持松开、灯带断电的时间。
+ * 连续短按会重新计时。这不是按住 S1：按住 5 s（BTN_LONG_PRESS_MS）进入校准。 */
+#define GEAR_SAVE_DELAY_MS      5000U
 
 /* 校准：磁轴按下 3 次。一笔按压 = 霍尔比当前低点升高 CAL_PRESS_DELTA_MV，
  * 再落回低点附近算松开。第三次松开即确认。全程记录见到的最低/最高 ADC。 */
