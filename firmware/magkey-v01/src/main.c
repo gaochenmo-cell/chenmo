@@ -7,9 +7,9 @@
  *     LED6 显示新档颜色 5 秒后熄灭。这 5 秒里按键保持松开（J3 高），PA3 拉低。
  *     按住 S1 5 秒仍是校准，和这次亮灯计时无关。
  *   - 每次上电，进入正常扫描之前先做一次校准（Flash 里已有记录也不跳过）。
- *     LED6 品红常亮，磁轴按 3 次，黄灯闪三下，然后 LED6 熄灭，才进入正常模式。
+ *     LED6 品红连续闪（亮 500 ms、灭 500 ms），磁轴按 3 次，黄灯闪三下，然后 LED6 熄灭，才进入正常模式。
  *     校准全程（含磁轴按着）J3 保持松开。只有正常扫描才允许霍尔把 J3 拉低。
- *   - S1 按住 5 s：再次校准。品红、黄灯三闪，然后 LED6 熄灭，同时恢复按键和灯带电源。
+ *   - S1 按住 5 s：再次校准。同样品红连续闪，然后黄灯三闪，LED6 熄灭，同时恢复按键和灯带电源。
  *   - 上电按住 S1 3 s：恢复出厂设置，然后仍然做上电校准
  *   - DEBUG2 串口 115200：status / gears / gear n / cal / raw / led / reset / light(预留)
  *   - LED1~LED3 游戏灯链：不产生灯效。PA3 只开关 +5V_RGB
@@ -40,7 +40,7 @@ static bool        s_outputs_cut;
 
 static const rgb_t k_white   = { 255, 255, 255 };
 static const rgb_t k_green   = { 0, 255, 0 };
-static const rgb_t k_magenta = { 255, 0, 255 }; /* 校准中，不是档位颜色 */
+static const rgb_t k_magenta = { 255, 0, 255 }; /* 校准中连续闪，不是档位颜色 */
 static const rgb_t k_yellow  = { 255, 255, 0 }; /* 校准完成，闪三下 */
 
 static void apply_settings(void)
@@ -123,8 +123,10 @@ static void cal_start(uint32_t now_ms)
     s_state = APP_CAL;
     s_cal_hold = true;
     key_engine_cal_begin();
+    /* 底色先熄灭，品红连续闪才不会在停下时留一盏常亮 */
     led_stop_blink();
-    led_set_rgb(k_magenta);
+    led_off();
+    led_blink(k_magenta, CAL_ACTIVE_BLINK_MS, 0);
     refresh_outputs(); /* 立刻松开按键并关掉 +5V_RGB，不等下一圈循环 */
     console_puts("cal: press the magnetic key 3 times\n");
 }

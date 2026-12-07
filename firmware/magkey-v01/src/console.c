@@ -182,7 +182,7 @@ static void handle_line(const char *line)
         }
     } else if (str_eq(line, "cal")) {
         app_request_calibration();
-        console_puts("cal: magenta, press magnetic key 3 times\n");
+        console_puts("cal: magenta blink, press magnetic key 3 times\n");
     } else if (starts_with(line, "raw")) {
         parse_uint(line + 3, &a, &ok);
         s_raw_stream = ok ? (a != 0U) : !s_raw_stream;
