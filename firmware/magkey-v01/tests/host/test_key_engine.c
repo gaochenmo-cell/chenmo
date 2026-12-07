@@ -19,8 +19,8 @@ int main(void)
     uint16_t rest = MV_TO_ADC(HALL_V_LOW_MV);
 
     key_engine_init();
-    /* KEY_OUT_ACTIVE_HIGH=0：松开时 PB2 为高（Q1 导通，J3 被拉低） */
-    assert(g_key_out == 1);
+    /* KEY_OUT_ACTIVE_HIGH=1：松开时 PB2 为低（Q1 关，J3 被 R5 拉高） */
+    assert(g_key_out == 0);
     assert(GEAR_COUNT == 4);
     assert(key_engine_get_gear() == 2);
     assert(rest == 186);
@@ -37,26 +37,26 @@ int main(void)
     assert((k_mv[1] - k_mv[0]) == (k_mv[2] - k_mv[1]));
     assert((k_mv[2] - k_mv[1]) == (k_mv[3] - k_mv[2]));
 
-    /* 静止及以下：四档都松开，PB2 保持高（J3 低） */
+    /* 静止及以下：四档都松开，PB2 保持低 */
     for (uint8_t g = 1; g <= GEAR_COUNT; g++) {
         key_engine_set_gear(g);
         assert(!key_engine_update(0, now++));
         assert(!key_engine_update(rest, now++));
         assert(!key_engine_update((uint16_t)(rest - 1U), now++));
         assert(!key_engine_pressed());
-        assert(g_key_out == 1);
+        assert(g_key_out == 0);
     }
 
-    /* 越过本档阈值才按下；低一计数仍松开。按下时 PB2 为低（J3 高）。 */
+    /* 越过本档阈值才按下；低一计数仍松开。按下时 PB2 为高。 */
     for (uint8_t g = 1; g <= GEAR_COUNT; g++) {
         key_engine_set_gear(g);
         assert(!key_engine_update((uint16_t)(k_adc[g - 1] - 1U), now++));
-        assert(g_key_out == 1);
+        assert(g_key_out == 0);
         assert(key_engine_update(k_adc[g - 1], now++));
         assert(key_engine_pressed());
-        assert(g_key_out == 0);
-        assert(!key_engine_update((uint16_t)(k_adc[g - 1] - 1U), now++));
         assert(g_key_out == 1);
+        assert(!key_engine_update((uint16_t)(k_adc[g - 1] - 1U), now++));
+        assert(g_key_out == 0);
     }
 
     /* 未写入校准前，阈值保持出厂表 */
@@ -87,9 +87,9 @@ int main(void)
     for (uint8_t g = 1; g <= GEAR_COUNT; g++) {
         key_engine_set_gear(g);
         assert(!key_engine_update(180, now++));
-        assert(g_key_out == 1);
-        assert(key_engine_update(key_engine_gear_threshold_adc(g), now++));
         assert(g_key_out == 0);
+        assert(key_engine_update(key_engine_gear_threshold_adc(g), now++));
+        assert(g_key_out == 1);
         key_engine_force_release();
     }
 
@@ -128,17 +128,17 @@ int main(void)
     button_poll(20100);
     assert(button_poll(20100 + BTN_DEBOUNCE_MS) == BTN_EVT_SHORT);
 
-    /* 调节/校准期间忽略霍尔：输出保持松开（PB2 高 = J3 低） */
+    /* 调节/校准期间忽略霍尔：输出保持松开（PB2 低 = J3 高） */
     key_engine_set_gear(1);
     assert(key_engine_update(k_adc[0], now++));
-    assert(g_key_out == 0);
+    assert(g_key_out == 1);
     key_engine_set_live(false);
     assert(!key_engine_update(4000, now++));
-    assert(g_key_out == 1);
+    assert(g_key_out == 0);
     assert(!key_engine_pressed());
     key_engine_set_live(true);
     assert(key_engine_update(k_adc[0], now++));
-    assert(g_key_out == 0);
+    assert(g_key_out == 1);
 
     puts("key_engine host test OK");
     return 0;
