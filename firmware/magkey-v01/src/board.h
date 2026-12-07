@@ -12,8 +12,8 @@
  *  15          PA2/SWCLK      SWCLK       DEBUG1 pin2
  *  7           PB5            RXD         DEBUG2 pin1（USART1_RX, AF1）
  *  8           PB4            TXD         DEBUG2 pin2（USART1_TX, AF1）
- *  10          PB2            KEY_OUT     R7 510R -> Q1 2N7002K 栅极。出厂默认：高 = 按下
- *                                         （Q1 导通，J3.KEY1 被拉低）；松开时 PB2 低，J3.KEY1 被 R5 拉高
+ *  10          PB2            KEY_OUT     R7 510R -> Q1 2N7002K 栅极。出厂默认：按下时 PB2 低
+ *                                         （Q1 关断，J3.KEY1 被 R5 拉高）；松开时 PB2 高，J3.KEY1 被拉低
  *  11          PB1/ADC_IN0    KEY_ADC     U3 智风V1 磁轴霍尔输出（0.4V 静止 ~ 3.0V 触底），R9 1K + C17/C18 1nF
  *  16          PA3            RGB_LED_EN  R11 1K -> Q2 2N7002K 栅极（R10 100K 下拉）。高 = Q2 导通，
  *                                         Q3 AS2307 打开，+5V_L 接到 +5V_RGB；低 = 灯带断电

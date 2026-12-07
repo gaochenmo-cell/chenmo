@@ -38,7 +38,7 @@ uint16_t key_engine_gear_voltage_mv(uint8_t gear);
 uint16_t key_engine_gear_travel(uint8_t gear);
 uint16_t key_engine_gear_threshold_adc(uint8_t gear);
 
-/* false：忽略霍尔，输出保持松开（J3 高）。true：恢复比较。上电默认 true。 */
+/* false：忽略霍尔，输出保持松开（J3 低）。true：恢复比较。上电默认 true。 */
 void key_engine_set_live(bool live);
 
 /* 用这一次的 ADC 采样和当前档阈值决定按下/松开 */
