@@ -136,7 +136,7 @@ static void cmd_status(void)
 static void cmd_gears(void)
 {
     static const char *const names[GEAR_COUNT] = {
-        "red", "green", "blue", "white"
+        "red", "green", "blue", "purple", "white"
     };
     for (uint8_t g = 1; g <= GEAR_COUNT; g++) {
         console_puts(g == key_engine_get_gear() ? "*" : " ");

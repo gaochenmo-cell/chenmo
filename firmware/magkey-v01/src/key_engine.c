@@ -52,39 +52,16 @@ void key_engine_init(void)
     LL_GPIO_SetPinPull(KEY_OUT_GPIO_PORT, KEY_OUT_GPIO_PIN, LL_GPIO_PULL_NO);
 }
 
-/* 实测跨度短于 0.40 V 时，两端内缩改为跨度的 1/4，避免 0.20+0.20 把区间吃光。 */
-static uint16_t inset_counts(uint16_t span)
+/* 五等分，两端都算进去：thr[i] = lo + (hi - lo) * i / 4。没有内缩。 */
+static uint16_t split_adc(uint16_t lo, uint16_t hi, uint8_t index)
 {
-    uint32_t span_mv = ((uint32_t)span * ADC_VREF_MV) / ADC_FULL_SCALE;
-    uint32_t margin_mv = HALL_MARGIN_MV;
-    if (span_mv < (2U * HALL_MARGIN_MV)) {
-        margin_mv = span_mv / 4U;
-    }
-    uint32_t margin = (margin_mv * ADC_FULL_SCALE) / ADC_VREF_MV;
-    if (margin == 0U && span >= 2U) {
-        margin = 1U;
-    }
-    if ((margin * 2U) >= span) {
-        margin = span / 4U;
-        if (margin == 0U && span >= 2U) {
-            margin = 1U;
-        }
-    }
-    return (uint16_t)margin;
+    return (uint16_t)(lo + ((uint32_t)(hi - lo) * index) / (GEAR_COUNT - 1U));
 }
 
 static void scale_thresholds(uint16_t vmin, uint16_t vmax)
 {
-    uint16_t span = (uint16_t)(vmax - vmin);
-    uint16_t margin = inset_counts(span);
-    uint16_t lo = (uint16_t)(vmin + margin);
-    uint16_t hi = (uint16_t)(vmax - margin);
-    if (hi < lo) {
-        hi = lo;
-    }
-    uint16_t inner = (uint16_t)(hi - lo);
     for (uint8_t i = 0; i < GEAR_COUNT; i++) {
-        s_thr[i] = (uint16_t)(lo + ((uint32_t)inner * i) / (GEAR_COUNT - 1U));
+        s_thr[i] = split_adc(vmin, vmax, i);
     }
 }
 
@@ -210,7 +187,9 @@ uint16_t key_engine_gear_travel(uint8_t gear)
 uint16_t key_engine_gear_threshold_adc(uint8_t gear)
 {
     if (gear < 1U || gear > GEAR_COUNT) return 0;
-    if (!s_calibrated) return MV_TO_ADC(k_gear_mv[gear - 1U]);
+    if (!s_calibrated) {
+        return split_adc(MV_TO_ADC(HALL_V_LOW_MV), MV_TO_ADC(HALL_V_HIGH_MV), (uint8_t)(gear - 1U));
+    }
     return s_thr[gear - 1U];
 }
 

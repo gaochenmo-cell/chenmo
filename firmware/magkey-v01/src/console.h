@@ -5,7 +5,7 @@
  *   help            命令列表
  *   ver             固件版本
  *   status          档位、原始 ADC、深度、按下状态、校准值
- *   gears           四档触发行程与当前 ADC 阈值
+ *   gears           五档触发行程与当前 ADC 阈值
  *   gear <1..4>     设置档位并保存
  *   cal             启动校准流程（等同长按 S1）
  *   raw [0|1]       打开/关闭 20 Hz 原始数据流（adc,depth,pressed）

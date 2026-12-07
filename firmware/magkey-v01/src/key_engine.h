@@ -1,8 +1,9 @@
 /*
  * key_engine.h - 霍尔 ADC 采样与当前档阈值比较，驱动 KEY_OUT
  *
- * 未校准时阈值是 GEAR_VOLTAGE_MV。校准后改成实测最低/最高电压之间的等分，
- * 两端仍留内缩。比较始终是「本次 ADC >= 当前档阈值」，没有行程重映射，也没有快速触发。
+ * 未校准：0.15 V 与 2.80 V 的 ADC 五等分，两端都算进去。
+ * 校准后：实测最低与最高 ADC 五等分，没有 0.20 V 内缩。
+ * 比较始终是「本次 ADC >= 当前档阈值」，没有行程重映射，也没有快速触发。
  */
 #ifndef KEY_ENGINE_H
 #define KEY_ENGINE_H
@@ -17,7 +18,7 @@ typedef struct {
 
 void key_engine_init(void);
 
-/* bottom > rest 时启用校准阈值；否则回到出厂电压表。 */
+/* bottom > rest 时启用校准等分；否则用 0.15 V～2.80 V 的等分。 */
 void key_engine_set_cal(const key_cal_t *cal);
 const key_cal_t *key_engine_get_cal(void);
 bool key_engine_is_calibrated(void);

@@ -3,7 +3,7 @@
  *
  * 功能概要：
  *   - 霍尔 ADC 采样与当前档的绝对电压阈值比较 -> KEY_OUT (PB2 -> Q1 -> J3.KEY1 低 = 按下)
- *   - S1 短按：档位 1..4 循环，档位写入 Flash。正常模式下 LED6 保持熄灭。
+ *   - S1 短按：档位 1..5（红绿蓝紫白）循环，默认第 3 档蓝，写入 Flash。正常模式下 LED6 保持熄灭。
  *     调节期间按键输出保持松开，PA3 拉低切断 +5V_RGB；停手 1.5 s 后恢复。
  *   - 每次上电，进入正常扫描之前先做一次校准（Flash 里已有记录也不跳过）。
  *     LED6 品红常亮，磁轴按 3 次，黄灯闪三下，然后 LED6 熄灭，才进入正常模式。
@@ -38,7 +38,7 @@ static bool        s_outputs_cut;
 
 static const rgb_t k_white   = { 255, 255, 255 };
 static const rgb_t k_green   = { 0, 255, 0 };
-static const rgb_t k_magenta = { 255, 0, 255 }; /* 校准中，不是四档颜色 */
+static const rgb_t k_magenta = { 255, 0, 255 }; /* 校准中，不是档位紫 */
 static const rgb_t k_yellow  = { 255, 255, 0 }; /* 校准完成，闪三下 */
 
 static void apply_settings(void)
