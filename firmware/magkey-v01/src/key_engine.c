@@ -12,7 +12,9 @@ static const uint16_t k_gear_mv[GEAR_COUNT] = GEAR_VOLTAGE_MV;
 static uint8_t   s_gear = GEAR_DEFAULT;
 static uint16_t  s_depth;
 static bool      s_pressed;
-static bool      s_live = true;
+static bool      s_live;                /* 只有正常扫描才为真。校准和档位灯期间霍尔不能按下 */
+static bool      s_press_high = true;   /* 按下时 ADC 升高。为假则 ADC 降低，比较方向反过来 */
+static uint16_t  s_rest_level;          /* 静止端。等于这个值不算按下 */
 static bool      s_calibrated;
 static key_cal_t s_cal;
 static uint16_t  s_thr[GEAR_COUNT];
@@ -23,7 +25,8 @@ static bool     s_seen;
 static uint8_t  s_strokes;
 static uint16_t s_cap_min;
 static uint16_t s_cap_max;
-static uint16_t s_baseline;
+static uint16_t s_rest_ref;
+static uint16_t s_press_ext;
 
 static inline void key_out_write(bool pressed)
 {
@@ -41,10 +44,13 @@ void key_engine_init(void)
 {
     LL_IOP_GRP1_EnableClock(LL_IOP_GRP1_PERIPH_GPIOB);
     s_pressed = false;
+    s_live = false;
     s_calibrated = false;
     s_capturing = false;
-    s_cal.rest_adc = MV_TO_ADC(HALL_V_LOW_MV);
-    s_cal.bottom_adc = MV_TO_ADC(HALL_V_HIGH_MV);
+    s_press_high = (CAL_DEFAULT_BOTTOM_ADC >= CAL_DEFAULT_REST_ADC);
+    s_rest_level = CAL_DEFAULT_REST_ADC;
+    s_cal.rest_adc = CAL_DEFAULT_REST_ADC;
+    s_cal.bottom_adc = CAL_DEFAULT_BOTTOM_ADC;
     key_out_write(false);
     LL_GPIO_SetPinMode(KEY_OUT_GPIO_PORT, KEY_OUT_GPIO_PIN, LL_GPIO_MODE_OUTPUT);
     LL_GPIO_SetPinOutputType(KEY_OUT_GPIO_PORT, KEY_OUT_GPIO_PIN, LL_GPIO_OUTPUT_PUSHPULL);
@@ -52,25 +58,38 @@ void key_engine_init(void)
     LL_GPIO_SetPinPull(KEY_OUT_GPIO_PORT, KEY_OUT_GPIO_PIN, LL_GPIO_PULL_NO);
 }
 
-/* 五等分，两端都算进去：thr[i] = lo + (hi - lo) * i / 4。没有内缩。 */
-static uint16_t split_adc(uint16_t lo, uint16_t hi, uint8_t index)
+static uint16_t adc_dist(uint16_t a, uint16_t b)
 {
-    return (uint16_t)(lo + ((uint32_t)(hi - lo) * index) / (GEAR_COUNT - 1U));
+    return (a > b) ? (uint16_t)(a - b) : (uint16_t)(b - a);
 }
 
-static void scale_thresholds(uint16_t vmin, uint16_t vmax)
+/* 第 gear 档（1..3）在静止端到按下端的 (gear-1)/2 处。红 = 静止端，蓝 = 按下端。 */
+static uint16_t gear_point(uint16_t rest, uint16_t pressed, uint8_t gear)
 {
+    uint8_t i = (uint8_t)(gear - 1U);
+    if (pressed >= rest) {
+        return (uint16_t)(rest + ((uint32_t)(pressed - rest) * i) / (GEAR_COUNT - 1U));
+    }
+    return (uint16_t)(rest - ((uint32_t)(rest - pressed) * i) / (GEAR_COUNT - 1U));
+}
+
+static void scale_thresholds(uint16_t rest, uint16_t pressed)
+{
+    s_press_high = (pressed >= rest);
+    s_rest_level = rest;
     for (uint8_t i = 0; i < GEAR_COUNT; i++) {
-        s_thr[i] = split_adc(vmin, vmax, i);
+        s_thr[i] = gear_point(rest, pressed, (uint8_t)(i + 1U));
     }
 }
 
 void key_engine_set_cal(const key_cal_t *cal)
 {
-    if (cal == 0 || cal->bottom_adc <= cal->rest_adc) {
+    if (cal == 0 || cal->bottom_adc == cal->rest_adc) {
         s_calibrated = false;
-        s_cal.rest_adc = MV_TO_ADC(HALL_V_LOW_MV);
-        s_cal.bottom_adc = MV_TO_ADC(HALL_V_HIGH_MV);
+        s_press_high = (CAL_DEFAULT_BOTTOM_ADC >= CAL_DEFAULT_REST_ADC);
+        s_rest_level = CAL_DEFAULT_REST_ADC;
+        s_cal.rest_adc = CAL_DEFAULT_REST_ADC;
+        s_cal.bottom_adc = CAL_DEFAULT_BOTTOM_ADC;
         return;
     }
     s_cal = *cal;
@@ -101,7 +120,8 @@ void key_engine_cal_begin(void)
     s_strokes = 0;
     s_cap_min = 0;
     s_cap_max = 0;
-    s_baseline = 0;
+    s_rest_ref = 0;
+    s_press_ext = 0;
 }
 
 bool key_engine_cal_feed(uint16_t adc)
@@ -112,26 +132,31 @@ bool key_engine_cal_feed(uint16_t adc)
     if (!s_seen) {
         s_cap_min = adc;
         s_cap_max = adc;
-        s_baseline = adc;
+        s_rest_ref = adc;
+        s_press_ext = adc;
         s_seen = true;
         return false;
     }
     if (adc < s_cap_min) s_cap_min = adc;
     if (adc > s_cap_max) s_cap_max = adc;
 
+    /* 离开静止超过约 0.10 V 算按下，不论电压是升还是降。回到静止附近算松开。
+     * 按到底的一端取三次里离静止最远的采样，蓝档放在这一端，不放在静止端。 */
     uint16_t delta = MV_TO_ADC(CAL_PRESS_DELTA_MV);
+    uint16_t away = adc_dist(adc, s_rest_ref);
     if (!s_stroke) {
-        if (adc < s_baseline) s_baseline = adc;
-        uint16_t trip = (s_baseline > (uint16_t)(4095U - delta))
-                            ? 4095U
-                            : (uint16_t)(s_baseline + delta);
-        if (trip > s_baseline && adc >= trip) {
+        if (away >= delta) {
             s_stroke = true;
+            if (away > adc_dist(s_press_ext, s_rest_ref)) {
+                s_press_ext = adc;
+            }
             if (s_strokes < 255U) s_strokes++;
         }
     } else {
-        uint16_t back = (uint16_t)(s_baseline + (delta / 4U));
-        if (adc <= back) {
+        if (away > adc_dist(s_press_ext, s_rest_ref)) {
+            s_press_ext = adc;
+        }
+        if (away <= (delta / 4U)) {
             s_stroke = false;
             if (s_strokes >= CAL_PRESS_COUNT) {
                 s_capturing = false;
@@ -150,6 +175,16 @@ uint16_t key_engine_cal_min(void)
 uint16_t key_engine_cal_max(void)
 {
     return s_cap_max;
+}
+
+uint16_t key_engine_cal_rest(void)
+{
+    return s_rest_ref;
+}
+
+uint16_t key_engine_cal_pressed(void)
+{
+    return s_press_ext;
 }
 
 uint8_t key_engine_cal_presses(void)
@@ -188,7 +223,7 @@ uint16_t key_engine_gear_threshold_adc(uint8_t gear)
 {
     if (gear < 1U || gear > GEAR_COUNT) return 0;
     if (!s_calibrated) {
-        return split_adc(MV_TO_ADC(HALL_V_LOW_MV), MV_TO_ADC(HALL_V_HIGH_MV), (uint8_t)(gear - 1U));
+        return gear_point(CAL_DEFAULT_REST_ADC, CAL_DEFAULT_BOTTOM_ADC, gear);
     }
     return s_thr[gear - 1U];
 }
@@ -216,14 +251,16 @@ bool key_engine_update(uint16_t adc, uint32_t now_ms)
 {
     (void)now_ms;
     if (!s_live) {
-        if (s_pressed) {
-            key_engine_force_release();
-        }
+        /* 非工作模式：这一笔霍尔采样只能把 J3 保持在松开，不能按下。 */
+        key_engine_force_release();
         s_depth = adc_to_depth(adc);
         return false;
     }
     uint16_t thr = key_engine_gear_threshold_adc(s_gear);
-    bool pressed = (thr != 0U) && (adc >= thr);
+    /* 静止端本身松开。红档阈值等于静止端时，停在静止电压不会按下。 */
+    bool pressed = s_press_high
+                       ? ((adc > s_rest_level) && (adc >= thr))
+                       : ((adc < s_rest_level) && (adc <= thr));
     if (pressed != s_pressed) {
         s_pressed = pressed;
         key_out_write(pressed);

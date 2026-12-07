@@ -121,7 +121,7 @@ static void cmd_status(void)
     console_puts(" depth=");    put_travel(key_engine_depth());
     console_puts("mm pressed="); console_put_uint(key_engine_pressed() ? 1U : 0U);
     console_puts(" thr=");      console_put_uint(key_engine_gear_threshold_adc(key_engine_get_gear()));
-    console_puts(" compare=adc>=thr");
+    console_puts(" compare=away-from-rest");
     console_puts(" span=");
     console_put_uint(cal->rest_adc);
     console_puts("..");
@@ -136,7 +136,7 @@ static void cmd_status(void)
 static void cmd_gears(void)
 {
     static const char *const names[GEAR_COUNT] = {
-        "red", "green", "blue", "purple", "white"
+        "red", "green", "blue"
     };
     for (uint8_t g = 1; g <= GEAR_COUNT; g++) {
         console_puts(g == key_engine_get_gear() ? "*" : " ");

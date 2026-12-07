@@ -3,11 +3,12 @@
  *
  * 功能概要：
  *   - 霍尔 ADC 采样与当前档的绝对电压阈值比较 -> KEY_OUT (PB2 -> Q1 -> J3.KEY1 低 = 按下)
- *   - S1 短按：档位 1..5（红绿蓝紫白）循环，默认第 3 档蓝。
- *     LED6 显示新档颜色 5 秒后熄灭。这 5 秒里按键保持松开，PA3 拉低。
+ *   - S1 短按：档位 1..3（红绿蓝）循环，默认第 2 档绿。
+ *     LED6 显示新档颜色 5 秒后熄灭。这 5 秒里按键保持松开（J3 高），PA3 拉低。
  *     按住 S1 5 秒仍是校准，和这次亮灯计时无关。
  *   - 每次上电，进入正常扫描之前先做一次校准（Flash 里已有记录也不跳过）。
  *     LED6 品红常亮，磁轴按 3 次，黄灯闪三下，然后 LED6 熄灭，才进入正常模式。
+ *     校准全程（含磁轴按着）J3 保持松开。只有正常扫描才允许霍尔把 J3 拉低。
  *   - S1 按住 5 s：再次校准。品红、黄灯三闪，然后 LED6 熄灭，同时恢复按键和灯带电源。
  *   - 上电按住 S1 3 s：恢复出厂设置，然后仍然做上电校准
  *   - DEBUG2 串口 115200：status / gears / gear n / cal / raw / led / reset / light(预留)
@@ -39,12 +40,12 @@ static bool        s_outputs_cut;
 
 static const rgb_t k_white   = { 255, 255, 255 };
 static const rgb_t k_green   = { 0, 255, 0 };
-static const rgb_t k_magenta = { 255, 0, 255 }; /* 校准中，不是档位紫 */
+static const rgb_t k_magenta = { 255, 0, 255 }; /* 校准中，不是档位颜色 */
 static const rgb_t k_yellow  = { 255, 255, 0 }; /* 校准完成，闪三下 */
 
 static void apply_settings(void)
 {
-    if (s_settings.calibrated && s_settings.bottom_adc > s_settings.rest_adc) {
+    if (s_settings.calibrated && s_settings.bottom_adc != s_settings.rest_adc) {
         key_cal_t cal = { s_settings.rest_adc, s_settings.bottom_adc };
         key_engine_set_cal(&cal);
     } else {
@@ -113,6 +114,7 @@ void app_request_gear(uint8_t gear)
     key_engine_set_gear(gear);
     led_show_gear(gear);
     schedule_save(millis());
+    refresh_outputs(); /* 这 5 秒立刻松开，不等下一圈循环 */
 }
 
 static void cal_start(uint32_t now_ms)
@@ -146,22 +148,22 @@ static void cal_finish(uint32_t now_ms)
 {
     (void)now_ms;
     s_state = APP_RUN;
-    uint16_t vmin = key_engine_cal_min();
-    uint16_t vmax = key_engine_cal_max();
-    if (vmax > vmin) {
+    uint16_t rest = key_engine_cal_rest();
+    uint16_t pressed = key_engine_cal_pressed();
+    if (pressed != rest) {
         s_settings.calibrated = 1;
-        s_settings.rest_adc = vmin;
-        s_settings.bottom_adc = vmax;
-        key_cal_t cal = { vmin, vmax };
+        s_settings.rest_adc = rest;
+        s_settings.bottom_adc = pressed;
+        key_cal_t cal = { rest, pressed };
         key_engine_set_cal(&cal);
         s_save_pending = false;
         if (!storage_save(&s_settings)) {
             console_puts("flash save failed\n");
         }
-        console_puts("cal ok min=");
-        console_put_uint(vmin);
-        console_puts(" max=");
-        console_put_uint(vmax);
+        console_puts("cal ok rest=");
+        console_put_uint(rest);
+        console_puts(" pressed=");
+        console_put_uint(pressed);
         console_puts("\n");
     } else {
         console_puts("cal ignored (no span)\n");
@@ -174,6 +176,8 @@ static void cal_finish(uint32_t now_ms)
 /* 上电按住 S1 达 BTN_BOOT_RESET_MS -> 恢复出厂 */
 static void boot_factory_reset_check(void)
 {
+    /* 上电等待和恢复出厂都还不是正常扫描，按键保持松开。 */
+    key_engine_force_release();
     if (!button_raw_down()) return;
     uint32_t t0 = millis();
     led_blink(k_white, 300, 0);
@@ -198,7 +202,7 @@ int main(void)
     LL_APB1_GRP1_EnableClock(LL_APB1_GRP1_PERIPH_PWR);
 
     systick_init();
-    key_engine_init();      /* 先把 KEY_OUT 置为松开 */
+    key_engine_init();      /* 先把 KEY_OUT 置为松开，并且先不扫描 */
     rgb_power_init();       /* 上电默认 +5V_RGB 开 */
     led_init();
     button_init();
@@ -214,12 +218,6 @@ int main(void)
 
     for (;;) {
         uint32_t now = millis();
-        uint16_t adc = hall_adc_read();
-
-        key_engine_update(adc, now);
-        if (s_state == APP_CAL && key_engine_cal_feed(adc)) {
-            cal_finish(now);
-        }
 
         btn_event_t evt = button_poll(now);
         if (evt == BTN_EVT_SHORT && s_state == APP_RUN) {
@@ -246,7 +244,15 @@ int main(void)
                 led_off();
             }
         }
+        /* 先按当前模式松开或恢复，再读霍尔。非工作模式的这一笔采样不能把 J3 拉低。 */
         refresh_outputs();
+
+        uint16_t adc = hall_adc_read();
+        if (s_state == APP_CAL && key_engine_cal_feed(adc)) {
+            cal_finish(now);
+            refresh_outputs();
+        }
+        key_engine_update(adc, now);
         console_task(now);
     }
 }

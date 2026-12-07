@@ -17,7 +17,7 @@ void led_init(void);
 void led_set_rgb(rgb_t c);
 void led_off(void);
 
-/* 显示某档对应的颜色（1..GEAR_COUNT：红 绿 蓝 紫 白）。正常模式不点亮 LED6。 */
+/* 显示某档对应的颜色（1..GEAR_COUNT：红 绿 蓝）。平时不点亮，短按后亮 5 秒。 */
 void  led_show_gear(uint8_t gear);
 rgb_t led_gear_color(uint8_t gear);
 

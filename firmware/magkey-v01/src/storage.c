@@ -53,7 +53,7 @@ static bool unpack(const uint32_t words[4], settings_t *s, uint32_t *seq)
     s->rest_adc   = (uint16_t)(words[2] >> 16);
     s->bottom_adc = (uint16_t)(words[3] & 0xFFFFU);
     *seq = words[1];
-    /* 更早的固件有 7 档或 4 档。超出当前 5 档的记到第 5 档，校准值仍然保留。 */
+    /* 更早的固件有 4、5 或 7 档。超出当前 3 档的记到第 3 档，校准值仍然保留。 */
     if (s->gear < 1U || s->gear > 7U) return false;
     if (s->gear > GEAR_COUNT) s->gear = (uint8_t)GEAR_COUNT;
     return true;
