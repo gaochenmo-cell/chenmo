@@ -248,10 +248,10 @@ def main() -> int:
     fw_minor = img[0x0800616A - BASE]
     dtick_fixed = fw_minor >= 4
     boot_dtick = [0] * 20 if dtick_fixed else [3] * 20
-    # PADUEX4 V3.5: default colours up/down green, left/right red, and Color[key*4]
+    # PADUEX4 V3.5: default colours up/down blue, left/right red, and Color[key*4]
     # is reloaded from the default table at every power-up (slots 1..3 keep the page).
     led_fixed = fw_minor >= 5 and img[0x0800615E - BASE] == 0x14
-    boot_color = [2] * 4 + [1] * 8 + [2] * 4 + [4] * 4 if led_fixed else [5] * 8 + [3] * 4 + [4] * 8
+    boot_color = [4] * 4 + [1] * 8 + [4] * 4 + [4] * 4 if led_fixed else [5] * 8 + [3] * 4 + [4] * 8
 
     def color_after_boot(saved: list[int]) -> list[int]:
         if not led_fixed:

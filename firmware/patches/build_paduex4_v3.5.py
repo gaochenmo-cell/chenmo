@@ -2,12 +2,12 @@
 """
 Build PADUEX4_V3.5.bin from PADUEX4_V3.4.bin.
 
-Four-key pad: the default LED colour of the up / down pads is green and of the
+Four-key pad: the default LED colour of the up / down pads is blue and of the
 left / right pads red, and that default is applied at every power-up.
 
 Colour format (App_RGB): Color[key*4] is a 3-bit code, R = 1, G = 2, B = 4.
 The LED driver writes AppRGB.Brightness into every channel whose bit is set
-and 0 into the others, so code 2 is pure green (0, Brightness, 0) and code 1 is
+and 0 into the others, so code 4 is pure blue (0, 0, Brightness) and code 1 is
 pure red (Brightness, 0, 0). Color[key*4+1] carries the keyboard remap
 (paduex5-keymap.md) and Color[key*4+2..3] are unused.
 
@@ -16,10 +16,10 @@ K1 = up, K2 = left, K3 = right, K4 = down.
 
   1. Default table 0x0800CEDC (36 x u16), referenced only from 0x08006508
      (the colour page fall-back of the boot config load):
-       K1  5,5,5,5 -> 2,2,2,2   (up,    green)
+       K1  5,5,5,5 -> 4,4,4,4   (up,    blue)
        K2  5,5,5,5 -> 1,1,1,1   (left,  red)
        K3  3,3,3,3 -> 1,1,1,1   (right, red)
-       K4  4,4,4,4 -> 2,2,2,2   (down,  green)
+       K4  4,4,4,4 -> 4,4,4,4   (down,  blue, already so in V3.4)
      K5 (4) and the six unused keys are untouched.
 
   2. 0x080064B0..0x080064C6 (22 bytes) inside the boot config load 0x08006470.
@@ -76,7 +76,7 @@ COLOR_RAM = 0x20001B16
 TAB_ENTRIES = 36
 OLD_TAB = (5,) * 8 + (3,) * 4 + (4,) * 8 + (1,) * 4 + (4,) * 4 + (1,) * 4 + (4,) * 4
 # K1 up, K2 left, K3 right, K4 down; K5.. unchanged
-NEW_KEYS = (COLOR_G, COLOR_R, COLOR_R, COLOR_G)
+NEW_KEYS = (COLOR_B, COLOR_R, COLOR_R, COLOR_B)
 NEW_TAB = tuple(c for c in NEW_KEYS for _ in range(4)) + OLD_TAB[16:]
 
 LOOP_SITE = 0x080064B0

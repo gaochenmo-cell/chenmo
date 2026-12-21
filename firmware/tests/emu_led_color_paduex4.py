@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """
-PADUEX4 V3.5: up / down pads green, left / right pads red, applied at power-up.
+PADUEX4 V3.5: up / down pads blue, left / right pads red, applied at power-up.
 
 Against PADUEX4_V3.4.bin:
 
   * the only differing bytes are the colour default table, the 22-byte loop that
     replaced the two boot debug prints, and the FVer minor
-  * blank config area: boot Color[k*4] = 2,1,1,2 for K1..K4 (K1 up, K2 left,
+  * blank config area: boot Color[k*4] = 4,1,1,4 for K1..K4 (K1 up, K2 left,
     K3 right, K4 down); GET_SENS type 1 returns the same
   * a colour page saved by V3.4 (host colours + key map in slot key*4+1) is
     loaded, then slot 0 of every key is replaced by the default while the key
     map survives; Report_Normal still sends the remapped usages
   * SET_SENS type 1 still writes RAM and flash and takes effect at once; the
     next power-up puts the defaults back into slot 0
-  * the real LED driver (0x08005018) turns code 2 into (0, Brightness, 0) and
-    code 1 into (Brightness, 0, 0); on the wire (GRB) K1 / K4 are green and
+  * the real LED driver (0x08005018) turns code 4 into (0, 0, Brightness) and
+    code 1 into (Brightness, 0, 0); on the wire (GRB) K1 / K4 are blue and
     K2 / K3 red, where V3.4 gives purple / purple / yellow / blue
 
   python3 firmware/tests/emu_led_color_paduex4.py
@@ -51,7 +51,7 @@ LEDS_PER_KEY = 25
 
 R, G, B, W = 1, 2, 4, 7
 BRI = 0xFF
-DEFAULT_KEYS = (G, R, R, G, B)                       # K1 up, K2 left, K3 right, K4 down, K5 unused
+DEFAULT_KEYS = (B, R, R, B, B)                       # K1 up, K2 left, K3 right, K4 down, K5 unused
 DIRECTION = ("up", "left", "right", "down")
 
 
@@ -127,7 +127,7 @@ def main() -> int:
     check("diff only at the colour table, the boot loop and FVer", set(diffs) <= allowed,
           " ".join(hex(d) for d in diffs if d not in allowed) or f"{len(diffs)} bytes")
     tab = struct.unpack_from("<36H", new, COLOR_TAB - BASE)
-    check("default table K1..K4 = G R R G, K5.. unchanged",
+    check("default table K1..K4 = B R R B, K5.. unchanged",
           tab[:20] == tuple(default_ram) and tab[20:] == struct.unpack_from("<36H", old, COLOR_TAB - BASE)[20:], str(tab[:20]))
     check("fifth-key scan bound still 0x10", new[0x08006BE2 - BASE:0x08006BE4 - BASE] == bytes.fromhex("102c"))
 
@@ -173,17 +173,17 @@ def main() -> int:
     upgraded.power_up()
     check("next power-up: slot 0 back to default, key map kept", upgraded.ram(1)[:20] == want, str(upgraded.ram(1)[:20]))
 
-    # 4) the LED driver on the booted RAM: pure green / red per pad
+    # 4) the LED driver on the booted RAM: pure blue / red per pad
     ram = bytes(upgraded.uc.mem_read(COLOR, 72))
     for k in range(4):
         rgb, wire = led_frame(new, ram, 1 << k)
         code = DEFAULT_KEYS[k]
         r, g, b = expect_rgb(code)
-        check(f"LED K{k + 1} ({DIRECTION[k]}) lit = {'green' if code == G else 'red'} (R,G,B) = {expect_rgb(code)}",
+        check(f"LED K{k + 1} ({DIRECTION[k]}) lit = {'blue' if code == B else 'red'} (R,G,B) = {expect_rgb(code)}",
               rgb[k] == (r, g, b) and wire[k] == (g, r, b) and all(rgb[j] == (0, 0, 0) for j in range(5) if j != k),
               f"rgb={rgb[:4]} wire={wire[:4]}")
     rgb_all, _ = led_frame(new, ram, 0x0F)
-    check("LED all four pads: G R R G", [rgb_all[k] for k in range(4)] == [expect_rgb(c) for c in DEFAULT_KEYS[:4]], str(rgb_all[:4]))
+    check("LED all four pads: B R R B", [rgb_all[k] for k in range(4)] == [expect_rgb(c) for c in DEFAULT_KEYS[:4]], str(rgb_all[:4]))
     old_fresh = Board(old)
     old_fresh.power_up()
     rgb_old, _ = led_frame(old, bytes(old_fresh.uc.mem_read(COLOR, 72)), 0x0F)

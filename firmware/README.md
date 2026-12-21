@@ -6,7 +6,7 @@
 | `PADUEX4_V3.2.bin` | 四键机（只插 K1～K4） | `V3.2`，HVer `14` | 同上 + 第五键永不上报 |
 | `PADUEX5_V3.4.bin` | 五键机 | `V3.4`，HVer `13` | V3.2 + 松开保持固定为 0 且不能再改（见 [`patches/paduex-dtick-fixed.md`](./patches/paduex-dtick-fixed.md)） |
 | `PADUEX4_V3.4.bin` | 四键机 | `V3.4`，HVer `14` | 同上 + 第五键永不上报 |
-| `PADUEX4_V3.5.bin` | 四键机 | `V3.5`，HVer `14` | V3.4 + 默认灯色 ↑↓ 绿、←→ 红，上电固定生效（见 [`patches/paduex4-led-color.md`](./patches/paduex4-led-color.md)）。五键没有对应版本 |
+| `PADUEX4_V3.5.bin` | 四键机 | `V3.5`，HVer `14` | V3.4 + 默认灯色 ↑↓ 蓝、←→ 红，上电固定生效（见 [`patches/paduex4-led-color.md`](./patches/paduex4-led-color.md)）。五键没有对应版本 |
 
 两个镜像体积都是 37072 字节，OTA / ISP 地址 `0x08004000`，向量表、启动序列、USB 命令、Flash 代码全部原厂。
 版本号格式沿用原厂 `V2.13` 的写法，从 V3.0 起步；上位机对 V3.x 固件按 HVer 标注 `(PADUEX5)` / `(PADUEX4)`。
@@ -31,7 +31,7 @@ python3 firmware/tests/emu_keyscan_paduex4.py firmware/PADUEX5_V3.2.bin  # 对�
 python3 firmware/tests/emu_get_mode.py       firmware/PADUEX5_V3.2.bin   # GET_MODE 回包 47 mode A2 13 03 02
 python3 firmware/tests/emu_get_mode.py       firmware/PADUEX4_V3.2.bin   # GET_MODE 回包 47 mode A2 14 03 02
 python3 firmware/tests/emu_dtick_fixed.py                                # V3.4：DTick 固定 0，报告字节与 DTick=0 的 V3.2 一致
-python3 firmware/tests/emu_led_color_paduex4.py                          # 四键 V3.5：默认灯色 G R R G，上电覆盖保存值、改键保留，真实灯效函数输出
+python3 firmware/tests/emu_led_color_paduex4.py                          # 四键 V3.5：默认灯色 B R R B，上电覆盖保存值、改键保留，真实灯效函数输出
 python3 firmware/tests/emu_set_sens.py       firmware/PADUEX4_V3.5.bin   # 颜色页上电后第 0 格为默认色，其余格为保存值
 ```
 
@@ -44,7 +44,7 @@ python3 firmware/tests/emu_set_sens.py       firmware/PADUEX4_V3.5.bin   # 颜�
 - [`patches/paduex4-no-fifth-key.md`](./patches/paduex4-no-fifth-key.md)：四键机屏蔽第五键
 - [`patches/paduex5-sens-persist.md`](./patches/paduex5-sens-persist.md)：灵敏度掉电保存（V3.1 写页 + V3.2 上电不重置）
 - [`patches/paduex-dtick-fixed.md`](./patches/paduex-dtick-fixed.md)：V3.4 松开保持固定为 0
-- [`patches/paduex4-led-color.md`](./patches/paduex4-led-color.md)：四键 V3.5 默认灯色 ↑↓ 绿、←→ 红，上电固定生效
+- [`patches/paduex4-led-color.md`](./patches/paduex4-led-color.md)：四键 V3.5 默认灯色 ↑↓ 蓝、←→ 红，上电固定生效
 
 ## 旧版本
 
