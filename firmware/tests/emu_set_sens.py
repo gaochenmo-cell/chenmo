@@ -245,15 +245,25 @@ def main() -> int:
 
     board = Board(img)
     # V3.4 keeps the sensitivity / colour pages and pins DTick at 0.
-    dtick_fixed = img[0x0800616A - BASE] == 4
+    fw_minor = img[0x0800616A - BASE]
+    dtick_fixed = fw_minor >= 4
     boot_dtick = [0] * 20 if dtick_fixed else [3] * 20
+    # PADUEX4 V3.5: default colours up/down green, left/right red, and Color[key*4]
+    # is reloaded from the default table at every power-up (slots 1..3 keep the page).
+    led_fixed = fw_minor >= 5 and img[0x0800615E - BASE] == 0x14
+    boot_color = [2] * 4 + [1] * 8 + [2] * 4 + [4] * 4 if led_fixed else [5] * 8 + [3] * 4 + [4] * 8
+
+    def color_after_boot(saved: list[int]) -> list[int]:
+        if not led_fixed:
+            return saved
+        return [boot_color[i] if i % 4 == 0 else saved[i] for i in range(20)]
 
     # 1) first power-up on a blank config area: the board's own defaults
     board.power_up()
     check("blank flash: boot Sensi == 200 (board default)", board.ram(0)[:20] == [200] * 20, str(board.ram(0)[:4]))
     check(f"blank flash: boot DTick == {boot_dtick[0]}", board.ram(2)[:20] == boot_dtick, str(board.ram(2)[:4]))
     check("blank flash: boot Color == default colour table",
-          board.ram(1)[:20] == [5] * 8 + [3] * 4 + [4] * 8, str(board.ram(1)[:20]))
+          board.ram(1)[:20] == boot_color, str(board.ram(1)[:20]))
     check("GET_SENS(Sensi) via dispatcher returns the boot values", host_get(board, 0x00) == [200] * 20)
     check("no flash access during boot", not board.flash_ops and not board.errors, "; ".join(board.flash_ops + board.errors))
 
@@ -303,6 +313,8 @@ def main() -> int:
     for t in (0, 1, 2):
         expect = [0] * 20 if (dtick_fixed and t == 2) else want[t]
         label = "fixed 0" if (dtick_fixed and t == 2) else "saved values"
+        if led_fixed and t == 1:
+            expect, label = color_after_boot(want[1]), "default colour in slot 0, saved slots 1..3"
         check(f"after power cycle: {NAMES[t]} RAM == {label}", board.ram(t)[:20] == expect, str(board.ram(t)[:4]))
         check(f"after power cycle: GET_SENS({NAMES[t]}) == {label}", host_get(board, t) == expect,
               str((host_get(board, t) or [])[:4]))
