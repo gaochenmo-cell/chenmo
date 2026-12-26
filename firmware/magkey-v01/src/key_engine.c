@@ -35,6 +35,8 @@ static inline void key_out_write(bool pressed)
     if (pressed) LL_GPIO_SetOutputPin(KEY_OUT_GPIO_PORT, KEY_OUT_GPIO_PIN);
     else         LL_GPIO_ResetOutputPin(KEY_OUT_GPIO_PORT, KEY_OUT_GPIO_PIN);
 #else
+    /* PB2 低 → Q1 关断 → J3.KEY1 被 R5 拉高 = 按下。
+     * PB2 高 → Q1 导通 → J3.KEY1 低 = 松开。 */
     if (pressed) LL_GPIO_ResetOutputPin(KEY_OUT_GPIO_PORT, KEY_OUT_GPIO_PIN);
     else         LL_GPIO_SetOutputPin(KEY_OUT_GPIO_PORT, KEY_OUT_GPIO_PIN);
 #endif

@@ -24,13 +24,14 @@ int main(void)
     }
 
     key_engine_init();
-    /* 上电还没进入正常扫描：霍尔按到底也不能把 PB2 拉高（J3 保持高）。 */
-    assert(g_key_out == 0);
+    /* 上电还没进入正常扫描：霍尔按到底也不能按下。松开时 PB2 高，J3 保持低。 */
+    assert(KEY_OUT_ACTIVE_HIGH == 0);
+    assert(g_key_out == 1);
     assert(!key_engine_update(bottom, now++));
-    assert(g_key_out == 0);
+    assert(g_key_out == 1);
     assert(!key_engine_pressed());
     assert(!key_engine_update(0, now++));
-    assert(g_key_out == 0);
+    assert(g_key_out == 1);
 
     assert(GEAR_COUNT == 3);
     assert(GEAR_DEFAULT == 2);
@@ -51,33 +52,33 @@ int main(void)
     for (uint8_t g = 1; g <= GEAR_COUNT; g++) {
         key_engine_set_gear(g);
         assert(!key_engine_update(rest, now++));
-        assert(g_key_out == 0);
+        assert(g_key_out == 1);
         assert(!key_engine_pressed());
     }
     key_engine_set_gear(1);
     assert(key_engine_update((uint16_t)(rest + 1U), now++));
-    assert(g_key_out == 1);
+    assert(g_key_out == 0);
     key_engine_set_gear(2);
     assert(!key_engine_update((uint16_t)(rest + 1U), now++));
-    assert(g_key_out == 0);
+    assert(g_key_out == 1);
     key_engine_set_gear(3);
     assert(!key_engine_update((uint16_t)(k_adc[2] - 1U), now++));
-    assert(g_key_out == 0);
-    assert(key_engine_update(k_adc[2], now++));
     assert(g_key_out == 1);
+    assert(key_engine_update(k_adc[2], now++));
+    assert(g_key_out == 0);
 
-    /* 低一计数松开，到达阈值按下。按下时 PB2 为高（J3 低）。 */
+    /* 低一计数松开，到达阈值按下。按下时 PB2 为低（J3 高）。 */
     for (uint8_t g = 1; g <= GEAR_COUNT; g++) {
         key_engine_set_gear(g);
         uint16_t trip = k_adc[g - 1];
         if (trip == rest) trip = (uint16_t)(rest + 1U);
         assert(!key_engine_update((uint16_t)(trip - 1U), now++));
-        assert(g_key_out == 0);
+        assert(g_key_out == 1);
         assert(key_engine_update(trip, now++));
         assert(key_engine_pressed());
-        assert(g_key_out == 1);
-        assert(!key_engine_update(rest, now++));
         assert(g_key_out == 0);
+        assert(!key_engine_update(rest, now++));
+        assert(g_key_out == 1);
     }
 
     assert(!key_engine_is_calibrated());
@@ -108,20 +109,20 @@ int main(void)
     for (uint8_t g = 1; g <= GEAR_COUNT; g++) {
         key_engine_set_gear(g);
         assert(!key_engine_update(200, now++));
-        assert(g_key_out == 0);
+        assert(g_key_out == 1);
     }
     key_engine_set_gear(1);
     assert(!key_engine_update(899, now++));
-    assert(g_key_out == 0);
-    assert(key_engine_update(900, now++));
     assert(g_key_out == 1);
+    assert(key_engine_update(900, now++));
+    assert(g_key_out == 0);
     key_engine_set_gear(3);
     assert(!key_engine_update(2299, now++));
-    assert(g_key_out == 0);
+    assert(g_key_out == 1);
     assert(key_engine_update(2300, now++));
-    assert(g_key_out == 1);
+    assert(g_key_out == 0);
     assert(key_engine_update(3000, now++));
-    assert(g_key_out == 1);
+    assert(g_key_out == 0);
     key_engine_set_gear(4);
     assert(key_engine_get_gear() == 3);
     key_engine_set_gear(0);
@@ -147,18 +148,18 @@ int main(void)
     for (uint8_t g = 1; g <= GEAR_COUNT; g++) {
         key_engine_set_gear(g);
         assert(!key_engine_update(2800, now++));
-        assert(g_key_out == 0);
+        assert(g_key_out == 1);
     }
     key_engine_set_gear(1);
     assert(!key_engine_update(2201, now++));
-    assert(g_key_out == 0);
-    assert(key_engine_update(2200, now++));
     assert(g_key_out == 1);
+    assert(key_engine_update(2200, now++));
+    assert(g_key_out == 0);
     key_engine_set_gear(3);
     assert(!key_engine_update(1001, now++));
-    assert(g_key_out == 0);
-    assert(key_engine_update(1000, now++));
     assert(g_key_out == 1);
+    assert(key_engine_update(1000, now++));
+    assert(g_key_out == 0);
 
     /* 短跨度同样丢掉两端：1000 和 1200 不是档 */
     key_cal_t short_span = { 1000, 1200 };
@@ -168,10 +169,10 @@ int main(void)
     assert(key_engine_gear_threshold_adc(3) == 1150U);
     key_engine_set_gear(1);
     assert(!key_engine_update(1000, now++));
-    assert(g_key_out == 0);
+    assert(g_key_out == 1);
     assert(!key_engine_update(1049, now++));
     assert(key_engine_update(1050, now++));
-    assert(g_key_out == 1);
+    assert(g_key_out == 0);
 
     /* 清除校准后回到 0.15 V～2.80 V 等分，静止端仍然松开 */
     key_engine_set_cal(0);
@@ -181,7 +182,7 @@ int main(void)
     assert(key_engine_gear_threshold_adc(3) == k_adc[2]);
     key_engine_set_gear(1);
     assert(!key_engine_update(rest, now++));
-    assert(g_key_out == 0);
+    assert(g_key_out == 1);
 
     /* S1 按住 5 s 才是长按；4.999 s 不是，松开仍是短按 */
     g_sw1_down = 0;
@@ -206,21 +207,21 @@ int main(void)
     button_poll(20100);
     assert(button_poll(20100 + BTN_DEBOUNCE_MS) == BTN_EVT_SHORT);
 
-    /* 调节/校准期间忽略霍尔：磁轴按着也保持松开（PB2 低 = J3 高） */
+    /* 调节/校准期间忽略霍尔：磁轴按着也保持松开（PB2 高 = J3 低） */
     key_engine_set_cal(0);
     key_engine_set_gear(1);
     key_engine_set_live(true);
     assert(key_engine_update(bottom, now++));
-    assert(g_key_out == 1);
+    assert(g_key_out == 0);
     key_engine_set_live(false);
     assert(!key_engine_update(bottom, now++));
-    assert(g_key_out == 0);
+    assert(g_key_out == 1);
     assert(!key_engine_pressed());
     assert(!key_engine_update(bottom, now++));
-    assert(g_key_out == 0);
+    assert(g_key_out == 1);
     key_engine_set_live(true);
     assert(key_engine_update(bottom, now++));
-    assert(g_key_out == 1);
+    assert(g_key_out == 0);
 
     puts("key_engine host test OK");
     return 0;

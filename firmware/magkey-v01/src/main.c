@@ -2,13 +2,13 @@
  * main.c - ADX-Magkey-V01 静音可调磁轴按键固件
  *
  * 功能概要：
- *   - 霍尔 ADC 采样与当前档的绝对电压阈值比较 -> KEY_OUT (PB2 -> Q1 -> J3.KEY1 低 = 按下)
+ *   - 霍尔 ADC 采样与当前档的绝对电压阈值比较 -> KEY_OUT (PB2 -> Q1 -> J3.KEY1 高 = 按下)
  *   - S1 短按：档位 1..3（红绿蓝）循环，默认第 2 档绿。
- *     LED6 显示新档颜色 5 秒后熄灭。这 5 秒里按键保持松开（J3 高），PA3 拉低。
+ *     切档当下把档位写入 Flash。LED6 显示新档颜色 5 秒后熄灭。这 5 秒里按键保持松开（J3 低），PA3 拉低。
  *     按住 S1 5 秒仍是校准，和这次亮灯计时无关。
  *   - 每次上电，进入正常扫描之前先做一次校准（Flash 里已有记录也不跳过）。
  *     LED6 品红连续闪（亮 500 ms、灭 500 ms），磁轴按 3 次，黄灯闪三下，然后 LED6 熄灭，才进入正常模式。
- *     校准全程（含磁轴按着）J3 保持松开。只有正常扫描才允许霍尔把 J3 拉低。
+ *     校准全程（含磁轴按着）J3 保持松开（低）。只有正常扫描才允许霍尔把 J3 拉高。
  *   - S1 按住 5 s：再次校准。同样品红连续闪，然后黄灯三闪，LED6 熄灭，同时恢复按键和灯带电源。
  *   - 上电按住 S1 3 s：恢复出厂设置，然后仍然做上电校准
  *   - DEBUG2 串口 115200：status / gears / gear n / cal / raw / led / reset / light(预留)
@@ -35,6 +35,7 @@ static settings_t  s_settings;
 static app_state_t s_state = APP_RUN;
 static bool        s_save_pending;
 static uint32_t    s_save_due_ms;
+static bool        s_gear_unsaved;  /* 切档当下写入失败时，亮灯窗口结束再写一次 */
 static bool        s_cal_hold;      /* 校准全程，含黄灯闪完之前 */
 static bool        s_outputs_cut;
 
@@ -99,11 +100,22 @@ static void schedule_save(uint32_t now_ms)
     s_save_due_ms = now_ms + GEAR_SAVE_DELAY_MS;
 }
 
+static void save_gear_now(void)
+{
+    if (!storage_save(&s_settings)) {
+        s_gear_unsaved = true;
+        console_puts("flash save failed\n");
+    } else {
+        s_gear_unsaved = false;
+    }
+}
+
 static void save_now(void)
 {
     s_save_pending = false;
-    if (!storage_save(&s_settings)) {
-        console_puts("flash save failed\n");
+    /* 正常情况切档时已经写过。只有那一次失败才在这里补写。 */
+    if (s_gear_unsaved) {
+        save_gear_now();
     }
 }
 
@@ -113,6 +125,7 @@ void app_request_gear(uint8_t gear)
     s_settings.gear = gear;
     key_engine_set_gear(gear);
     led_show_gear(gear);
+    save_gear_now(); /* 短按和串口 gear 都走这里，当下写入，不等 5 秒 */
     schedule_save(millis());
     refresh_outputs(); /* 这 5 秒立刻松开，不等下一圈循环 */
 }
@@ -160,7 +173,10 @@ static void cal_finish(uint32_t now_ms)
         key_engine_set_cal(&cal);
         s_save_pending = false;
         if (!storage_save(&s_settings)) {
+            s_gear_unsaved = true;
             console_puts("flash save failed\n");
+        } else {
+            s_gear_unsaved = false;
         }
         console_puts("cal ok rest=");
         console_put_uint(rest);
@@ -232,21 +248,21 @@ int main(void)
 
         if (s_save_pending && (int32_t)(now - s_save_due_ms) >= 0) {
             save_now();
-            /* 5 秒档位灯结束。校准中的品红或黄灯不要被这次写入关掉。 */
+            /* 5 秒档位灯结束。校准中的品红或黄灯不要被这次收尾关掉。 */
             if (!s_cal_hold && s_state == APP_RUN && !led_is_blinking()) {
                 led_off();
             }
         }
 
         led_task(now);
-        /* 黄灯闪完才算校准结束。短按后的 5 秒（GEAR_SAVE_DELAY_MS）才算档位落定。 */
+        /* 黄灯闪完才算校准结束。短按后的 5 秒（GEAR_SAVE_DELAY_MS）只是亮灯窗口。 */
         if (s_cal_hold && s_state == APP_RUN && !led_is_blinking()) {
             s_cal_hold = false;
             if (!s_save_pending) {
                 led_off();
             }
         }
-        /* 先按当前模式松开或恢复，再读霍尔。非工作模式的这一笔采样不能把 J3 拉低。 */
+        /* 先按当前模式松开或恢复，再读霍尔。非工作模式的这一笔采样不能把 J3 拉高。 */
         refresh_outputs();
 
         uint16_t adc = hall_adc_read();
